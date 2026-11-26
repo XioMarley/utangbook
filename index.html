@@ -1,0 +1,2255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Utang</title>
+  <meta name="theme-color" content="#fafaf9" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Utang" />
+  <meta name="description" content="Utang tracker and payment schedule manager." />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+
+  <style>
+    :root {
+      --bg-canvas: #fafaf9;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f5f5f4;
+      --text-primary: #1c1917;
+      --text-secondary: #57534e;
+      --text-muted: #78716c;
+      --border-hairline: #e7e5e4;
+      --border-strong: #d6d3d1;
+      --accent: #0f766e;
+      --accent-hover: #115e59;
+      --accent-soft: #f0fdfa;
+      --accent-border: #99f6e4;
+      --danger: #b91c1c;
+      --danger-soft: #fef2f2;
+      --danger-border: #fecaca;
+      --warn: #92400e;
+      --warn-soft: #fffbeb;
+      --warn-border: #fde68a;
+      --ok: #166534;
+      --ok-soft: #f0fdf4;
+      --ok-border: #bbf7d0;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .page-shell {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 24px 16px 104px;
+    }
+
+    /* Top Summary Card */
+    .summary-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+    }
+
+    @media (min-width: 520px) {
+      .summary-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .summary-cell {
+      padding: 20px 22px 18px;
+      min-width: 0;
+    }
+
+    .summary-cell + .summary-cell {
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    @media (min-width: 520px) {
+      .summary-cell + .summary-cell {
+        border-top: none;
+        border-left: 1px solid var(--border-hairline);
+      }
+    }
+
+    .summary-kicker {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .summary-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+
+    .summary-value {
+      font-size: clamp(19px, 3.6vw, 26px);
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+      margin-top: 8px;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .summary-value.accent {
+      color: var(--accent);
+    }
+
+    .summary-paid-row {
+      padding: 12px 22px;
+      border-top: 1px solid var(--border-hairline);
+      background: #fcfcfb;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 14px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .summary-paid-row strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    /* Status Banner */
+    .status-strip {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      font-size: 12px;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .status-strip.error {
+      background: var(--danger-soft);
+      border-color: var(--danger-border);
+      color: var(--danger);
+    }
+
+    .status-close {
+      background: transparent;
+      border: none;
+      color: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .status-close:hover {
+      background: rgba(0, 0, 0, 0.05);
+    }
+
+    /* Entries List */
+    .list-block {
+      margin-top: 22px;
+    }
+
+    .list-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2px 10px;
+      border-bottom: 1px solid var(--border-strong);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .entries-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-top: none;
+      border-radius: 0 0 14px 14px;
+      overflow: hidden;
+    }
+
+    .entry-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 13px 16px;
+      background: var(--bg-surface);
+      cursor: pointer;
+      transition: background-color 0.14s ease;
+    }
+
+    .entry-row + .entry-row {
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    .entry-row:hover, .entry-row:focus-visible {
+      background: var(--bg-subtle);
+      outline: none;
+    }
+
+    .entry-main {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .entry-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .entry-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .badge.overdue {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: var(--danger-border);
+    }
+
+    .badge.soon {
+      background: var(--warn-soft);
+      color: var(--warn);
+      border-color: var(--warn-border);
+    }
+
+    .badge.upcoming {
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      border-color: var(--border-hairline);
+    }
+
+    .badge.settled {
+      background: var(--ok-soft);
+      color: var(--ok);
+      border-color: var(--ok-border);
+    }
+
+    .entry-due {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+
+    .entry-due.overdue {
+      color: var(--danger);
+      font-weight: 500;
+    }
+
+    .entry-due.soon {
+      color: var(--warn);
+      font-weight: 500;
+    }
+
+    .entry-meta {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 5px;
+      padding-top: 5px;
+      border-top: 1px solid var(--border-hairline);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .entry-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-left: 10px;
+      border-left: 1px solid var(--border-hairline);
+      flex-shrink: 0;
+      text-align: right;
+    }
+
+    .entry-amounts {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+
+    .entry-remaining {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .entry-subamt {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+
+    .entry-chevron {
+      font-size: 16px;
+      color: var(--text-muted);
+      line-height: 1;
+    }
+
+    /* Empty State */
+    .empty-box {
+      margin-top: 22px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 44px 20px;
+      text-align: center;
+    }
+
+    .empty-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin: 0;
+    }
+
+    .empty-copy {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin: 6px auto 0;
+      max-width: 340px;
+    }
+
+    /* Floating Action Button */
+    .fab-btn {
+      position: fixed;
+      right: 20px;
+      bottom: 22px;
+      z-index: 30;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--accent);
+      color: #ffffff;
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      border-radius: 999px;
+      padding: 12px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(15, 118, 110, 0.24), 0 2px 6px rgba(28, 25, 23, 0.12);
+      transition: transform 0.12s ease, background-color 0.15s ease;
+    }
+
+    .fab-btn:hover {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    .fab-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* Modal Backdrop & Sheet */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(28, 25, 23, 0.42);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 0;
+    }
+
+    @media (min-width: 640px) {
+      .modal-backdrop {
+        align-items: center;
+        padding: 20px;
+      }
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 560px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-strong);
+      border-radius: 18px 18px 0 0;
+      padding: 20px 18px 24px;
+      box-shadow: 0 20px 40px rgba(28, 25, 23, 0.2);
+    }
+
+    @media (min-width: 640px) {
+      .modal-sheet {
+        border-radius: 18px;
+        padding: 22px 24px 24px;
+      }
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-strong);
+      margin-bottom: 16px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .modal-subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border-hairline);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .btn-ghost:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 520px) {
+      .form-grid.two-col {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    label.field-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .field-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .input-control, .select-control {
+      width: 100%;
+      padding: 9px 11px;
+      font-size: 13.5px;
+      color: var(--text-primary);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      font-family: inherit;
+    }
+
+    .input-control:focus, .select-control:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.12);
+    }
+
+    /* Mode Segmented Switch */
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 3px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      margin-top: 14px;
+    }
+
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 8px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .mode-btn.active {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      box-shadow: 0 1px 2px rgba(28, 25, 23, 0.08);
+    }
+
+    .section-divider-box {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-strong);
+    }
+
+    .custom-rows-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .btn-soft-accent {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .btn-soft-accent:hover {
+      background: #ccfbf1;
+    }
+
+    .custom-row-item {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto auto;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 10px;
+      padding: 8px;
+      margin-bottom: 8px;
+    }
+
+    @media (max-width: 480px) {
+      .custom-row-item {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .paid-check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      white-space: nowrap;
+      padding: 0 4px;
+    }
+
+    .icon-remove-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      font-size: 13px;
+      padding: 5px 7px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .icon-remove-btn:hover {
+      color: var(--danger);
+      background: var(--danger-soft);
+      border-color: var(--danger-border);
+    }
+
+    /* Live Computation Preview inside Form */
+    .preview-box {
+      margin-top: 14px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .preview-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .preview-stat {
+      min-width: 0;
+    }
+
+    .preview-stat + .preview-stat {
+      padding-left: 8px;
+      border-left: 1px solid var(--border-hairline);
+    }
+
+    .preview-label {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .preview-val {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-top: 2px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .preview-val.warn {
+      color: var(--warn);
+    }
+
+    .preview-breakdown {
+      margin-top: 10px;
+      padding-top: 9px;
+      border-top: 1px solid var(--border-hairline);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .form-error {
+      margin-top: 12px;
+      padding: 9px 12px;
+      border-radius: 9px;
+      background: var(--danger-soft);
+      border: 1px solid var(--danger-border);
+      color: var(--danger);
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .modal-footer-actions {
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .modal-footer-actions.space-between {
+      justify-content: space-between;
+    }
+
+    .btn-secondary {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 14px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+
+    .btn-secondary:hover {
+      background: var(--border-hairline);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+      border: 1px solid transparent;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border: 1px solid var(--danger-border);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+
+    .btn-danger:hover {
+      background: #fee2e2;
+    }
+
+    /* Detail Modal Breakdown */
+    .detail-summary-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .detail-metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px 14px;
+    }
+
+    @media (min-width: 480px) {
+      .detail-metrics-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .detail-metric-label {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .detail-metric-val {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-top: 2px;
+    }
+
+    .detail-metric-val.accent {
+      color: var(--accent);
+    }
+
+    .detail-metric-val.warn {
+      color: var(--warn);
+    }
+
+    .detail-notes-box {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-hairline);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .schedule-list-card {
+      margin-top: 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .schedule-row {
+      padding: 11px 13px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .schedule-row + .schedule-row {
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    .schedule-row-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .schedule-row-date {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .schedule-row-amt {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-top: 2px;
+    }
+
+    .schedule-row-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .schedule-row-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .btn-toggle-paid {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+
+    .btn-toggle-paid.is-paid {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .partial-inline-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .partial-mini-input {
+      width: 82px;
+      padding: 5px 7px;
+      font-size: 11.5px;
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+    }
+
+    .btn-partial-apply {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 6px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .btn-partial-apply:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .add-row-inline-panel {
+      margin-top: 10px;
+      padding: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .confirm-strip {
+      margin-top: 12px;
+      padding: 11px 13px;
+      background: var(--danger-soft);
+      border: 1px solid var(--danger-border);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--danger);
+      font-weight: 500;
+    }
+
+    /* Branded loading screen */
+    .splash-screen {
+      position: fixed; inset: 0; z-index: 9999;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: #0f766e; color: #fff; text-align: center;
+      transition: opacity .35s ease, visibility .35s ease;
+    }
+    .splash-screen.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .splash-mark {
+      width: 82px; height: 82px; border-radius: 24px;
+      display: grid; place-items: center; background: rgba(255,255,255,.15);
+      border: 1px solid rgba(255,255,255,.25); font-size: 43px; font-weight: 800;
+      box-shadow: 0 12px 32px rgba(0,0,0,.16);
+    }
+    .splash-title { margin-top: 20px; font-size: 25px; font-weight: 800; letter-spacing: -.4px; }
+    .splash-by { margin-top: 5px; font-size: 13px; opacity: .85; letter-spacing: .5px; }
+    .splash-tagline { margin-top: 25px; font-size: 13px; font-weight: 700; letter-spacing: .3px; }
+    .splash-loader { width: 110px; height: 3px; margin-top: 25px; border-radius: 99px; background: rgba(255,255,255,.25); overflow: hidden; }
+    .splash-loader::after { content: ""; display: block; height: 100%; width: 45%; border-radius: inherit; background: #fff; animation: splashLoad 1s ease-in-out infinite; }
+    @keyframes splashLoad { from { transform: translateX(-110%); } to { transform: translateX(245%); } }
+
+  </style>
+</head>
+<body>
+  <div id="splashScreen" class="splash-screen" aria-label="Utang loading screen">
+    <div class="splash-mark">₱</div>
+    <div class="splash-title">Utang Book v1</div>
+    <div class="splash-by">By XioMarley</div>
+    <div class="splash-tagline">Utang pa more Bossing!</div>
+    <div class="splash-loader" aria-hidden="true"></div>
+  </div>
+  <main class="page-shell">
+    <!-- Top Summary Card -->
+    <section class="summary-card" aria-label="Balance summary">
+      <div class="summary-grid">
+        <div class="summary-cell">
+          <div id="summaryMonthTitle" class="summary-kicker">Current Month</div>
+          <div class="summary-sub">This Month Due</div>
+          <div id="thisMonthDueVal" class="summary-value tabular">₱0.00</div>
+        </div>
+        <div class="summary-cell">
+          <div class="summary-kicker">All Entries</div>
+          <div class="summary-sub">Total Remaining</div>
+          <div id="totalRemainingVal" class="summary-value accent tabular">₱0.00</div>
+        </div>
+      </div>
+      <div class="summary-paid-row">
+        <span>Paid so far: <strong id="paidSoFarVal" class="tabular">₱0.00</strong></span>
+        <span id="summaryInterestNote" class="tabular"></span>
+      </div>
+    </section>
+
+    <!-- Non-blocking Inline Banner -->
+    <div id="statusBanner" class="status-strip hidden" role="status" aria-live="polite">
+      <span id="statusBannerText"></span>
+      <button type="button" class="status-close" onclick="clearBanner()">Dismiss</button>
+    </div>
+
+    <!-- Entries Section -->
+    <section id="entriesSection" class="list-block hidden">
+      <div class="list-header">
+        <span>Sorted by Nearest Due</span>
+        <span id="entriesCountLabel" class="tabular">0 entries</span>
+      </div>
+      <div id="entriesContainer" class="entries-card"></div>
+    </section>
+
+    <!-- Empty State -->
+    <section id="emptyState" class="empty-box">
+      <p class="empty-title">Your UtangBook v1 is empty</p>
+      <p class="empty-copy">Tap <strong>+ New Entry</strong> at the bottom right to add a Fixed Plan or Custom per Month schedule.</p>
+    </section>
+  </main>
+
+  <!-- Floating Action Button -->
+  <button type="button" class="fab-btn" onclick="openEntryModal()">
+    <span>+</span>
+    <span>New Entry</span>
+  </button>
+
+  <!-- Add / Edit Entry Modal -->
+  <div id="entryModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="entryModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 id="entryModalTitle" class="modal-title">New Entry</h2>
+        <button type="button" class="btn-ghost" onclick="closeEntryModal()">Close</button>
+      </div>
+
+      <form id="entryForm" novalidate>
+        <input type="hidden" id="editingEntryId" value="" />
+
+        <div class="form-grid two-col">
+          <div class="field-group">
+            <label for="lenderInput" class="field-label">Lender / Biller Name *</label>
+            <input
+              id="lenderInput"
+              type="text"
+              class="input-control"
+              placeholder="Lender or biller name"
+              autocomplete="off"
+              required
+            />
+          </div>
+
+          <div class="field-group">
+            <div class="field-label-row">
+              <label id="borrowedLabel" for="borrowedInput" class="field-label">Amount Borrowed (₱) *</label>
+              <span id="borrowedOptionalTag" class="field-hint hidden">Optional (defaults to row sum)</span>
+            </div>
+            <input
+              id="borrowedInput"
+              type="number"
+              min="0"
+              step="any"
+              class="input-control tabular"
+              placeholder="0.00"
+            />
+          </div>
+        </div>
+
+        <!-- Mode Selector -->
+        <div class="mode-switch" role="tablist" aria-label="Schedule mode">
+          <button type="button" id="modeFixedBtn" class="mode-btn active" onclick="switchScheduleMode('fixed')">
+            Fixed Plan
+          </button>
+          <button type="button" id="modeCustomBtn" class="mode-btn" onclick="switchScheduleMode('custom')">
+            Custom per Month
+          </button>
+        </div>
+        <input type="hidden" id="scheduleModeInput" value="fixed" />
+
+        <!-- Fixed Plan Fields -->
+        <div id="fixedModePanel" class="section-divider-box">
+          <div class="form-grid two-col">
+            <div class="field-group">
+              <label for="installmentAmountInput" class="field-label">Payment per Installment (₱) *</label>
+              <input
+                id="installmentAmountInput"
+                type="number"
+                min="0.01"
+                step="any"
+                class="input-control tabular"
+                placeholder="0.00"
+              />
+            </div>
+
+            <div class="field-group">
+              <label for="frequencySelect" class="field-label">Frequency</label>
+              <select id="frequencySelect" class="select-control">
+                <option value="weekly">Weekly</option>
+                <option value="twice_a_month">Twice a Month (15th &amp; End of Month)</option>
+                <option value="monthly">Monthly</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label for="installmentCountInput" class="field-label">Number of Installments *</label>
+              <input
+                id="installmentCountInput"
+                type="number"
+                min="1"
+                step="1"
+                class="input-control tabular"
+                placeholder="Installment count"
+              />
+            </div>
+
+            <div class="field-group">
+              <label for="firstDueDateInput" class="field-label">First Due Date *</label>
+              <input
+                id="firstDueDateInput"
+                type="date"
+                class="input-control tabular"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Custom per Month Fields -->
+        <div id="customModePanel" class="section-divider-box hidden">
+          <div class="custom-rows-head">
+            <div>
+              <div class="field-label">Custom Schedule Rows</div>
+              <div class="field-hint">Pick due date, enter amount, and mark paid if settled</div>
+            </div>
+            <button type="button" class="btn-soft-accent" onclick="addCustomRow()">
+              + Add Row
+            </button>
+          </div>
+          <div id="customRowsList"></div>
+        </div>
+
+        <!-- Optional Notes -->
+        <div class="section-divider-box">
+          <div class="field-group">
+            <label for="notesInput" class="field-label">Notes (Optional)</label>
+            <input
+              id="notesInput"
+              type="text"
+              class="input-control"
+              placeholder="Optional notes or account details"
+            />
+          </div>
+        </div>
+
+        <!-- Live Computation Preview -->
+        <div class="preview-box">
+          <div class="preview-grid">
+            <div class="preview-stat">
+              <div class="preview-label">Total Payable</div>
+              <div id="previewTotalPayable" class="preview-val tabular">₱0.00</div>
+            </div>
+            <div class="preview-stat">
+              <div class="preview-label">Total Interest</div>
+              <div id="previewInterest" class="preview-val warn tabular">₱0.00 (0.0%)</div>
+            </div>
+            <div class="preview-stat">
+              <div class="preview-label">Remaining</div>
+              <div id="previewRemaining" class="preview-val tabular">₱0.00</div>
+            </div>
+          </div>
+          <div id="previewBreakdown" class="preview-breakdown tabular">
+            Per installment / row breakdown: Enter schedule details to preview.
+          </div>
+        </div>
+
+        <div id="entryFormError" class="form-error hidden"></div>
+
+        <div class="modal-footer-actions">
+          <button type="button" class="btn-secondary" onclick="closeEntryModal()">Cancel</button>
+          <button type="submit" class="btn-primary">Save Entry</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Detail Modal -->
+  <div id="detailModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div>
+          <h2 id="detailModalTitle" class="modal-title">Entry Details</h2>
+          <div id="detailModalSubtitle" class="modal-subtitle"></div>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button type="button" class="btn-secondary" onclick="editCurrentDetailEntry()">Edit</button>
+          <button type="button" class="btn-ghost" onclick="closeDetailModal()">Close</button>
+        </div>
+      </div>
+
+      <div class="detail-summary-card">
+        <div class="detail-metrics-grid">
+          <div>
+            <div class="detail-metric-label">Principal</div>
+            <div id="detailPrincipal" class="detail-metric-val tabular">₱0.00</div>
+          </div>
+          <div>
+            <div class="detail-metric-label">Total Payable</div>
+            <div id="detailTotalPayable" class="detail-metric-val tabular">₱0.00</div>
+          </div>
+          <div>
+            <div class="detail-metric-label">Interest (₱ &amp; %)</div>
+            <div id="detailInterest" class="detail-metric-val warn tabular">₱0.00 (0.0%)</div>
+          </div>
+          <div>
+            <div class="detail-metric-label">Paid So Far</div>
+            <div id="detailPaidSoFar" class="detail-metric-val tabular">₱0.00</div>
+          </div>
+          <div>
+            <div class="detail-metric-label">Remaining Balance</div>
+            <div id="detailRemaining" class="detail-metric-val accent tabular">₱0.00</div>
+          </div>
+        </div>
+        <div id="detailNotesWrap" class="detail-notes-box hidden">
+          <strong>Notes:</strong> <span id="detailNotesText"></span>
+        </div>
+      </div>
+
+      <div class="custom-rows-head" style="margin-top:14px; margin-bottom:6px;">
+        <span class="field-label">Scheduled Installments</span>
+        <button type="button" class="btn-soft-accent" onclick="toggleDetailAddRow()">+ Add Row</button>
+      </div>
+
+      <div id="detailAddRowPanel" class="add-row-inline-panel hidden">
+        <input id="detailNewDate" type="date" class="input-control tabular" style="width:auto; flex:1; min-width:130px;" />
+        <input id="detailNewAmount" type="number" min="0.01" step="any" class="input-control tabular" placeholder="Amount (₱)" style="width:auto; flex:1; min-width:110px;" />
+        <button type="button" class="btn-primary" style="padding:8px 12px;" onclick="saveDetailNewRow()">Add</button>
+      </div>
+
+      <div id="detailErrorBox" class="form-error hidden"></div>
+
+      <div id="detailScheduleList" class="schedule-list-card"></div>
+
+      <div id="deleteConfirmBox" class="confirm-strip hidden">
+        <span>Delete this entry permanently?</span>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn-ghost" onclick="cancelDeleteDetailEntry()">Cancel</button>
+          <button type="button" class="btn-danger" onclick="confirmDeleteDetailEntry()">Confirm Delete</button>
+        </div>
+      </div>
+
+      <div class="modal-footer-actions space-between">
+        <button type="button" class="btn-danger" onclick="promptDeleteDetailEntry()">Delete Entry</button>
+        <button type="button" class="btn-secondary" onclick="closeDetailModal()">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var STORAGE_KEY = 'utangbook_v1_entries';
+      var entries = [];
+      var activeDetailId = null;
+
+      /* Register GitHub Pages PWA service worker */
+      function initPwa() {
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+          navigator.serviceWorker.register('./sw.js').catch(function (err) {
+            console.warn('Service worker registration failed:', err);
+          });
+        }
+      }
+
+      /* Date & Money Helpers */
+      function getTodayISO() {
+        var d = new Date();
+        var y = d.getFullYear();
+        var m = String(d.getMonth() + 1).padStart(2, '0');
+        var day = String(d.getDate()).padStart(2, '0');
+        return y + '-' + m + '-' + day;
+      }
+
+      function getCurrentYearMonth() {
+        return getTodayISO().slice(0, 7);
+      }
+
+      function getCurrentMonthName() {
+        var now = new Date();
+        return now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      }
+
+      function parseIsoDate(iso) {
+        if (!iso || typeof iso !== 'string') return null;
+        var parts = iso.split('-');
+        if (parts.length !== 3) return null;
+        var y = Number(parts[0]);
+        var m = Number(parts[1]);
+        var d = Number(parts[2]);
+        if (!y || !m || !d) return null;
+        var dt = new Date(y, m - 1, d);
+        if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+        return dt;
+      }
+
+      function toIsoFromDate(dt) {
+        var y = dt.getFullYear();
+        var m = String(dt.getMonth() + 1).padStart(2, '0');
+        var d = String(dt.getDate()).padStart(2, '0');
+        return y + '-' + m + '-' + d;
+      }
+
+      function addMonthsIso(iso, monthsToAdd) {
+        var base = parseIsoDate(iso);
+        if (!base) return '';
+        var targetMonthIndex = base.getMonth() + monthsToAdd;
+        var targetYear = base.getFullYear() + Math.floor(targetMonthIndex / 12);
+        var normalizedMonth = ((targetMonthIndex % 12) + 12) % 12;
+        var lastDayOfMonth = new Date(targetYear, normalizedMonth + 1, 0).getDate();
+        var day = Math.min(base.getDate(), lastDayOfMonth);
+        return toIsoFromDate(new Date(targetYear, normalizedMonth, day));
+      }
+
+      function formatDisplayDate(iso) {
+        var dt = parseIsoDate(iso);
+        if (!dt) return iso || '';
+        return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      }
+
+      function formatPeso(num) {
+        var n = Number(num);
+        if (!isFinite(n)) n = 0;
+        var sign = n < 0 ? '-' : '';
+        return sign + '₱' + Math.abs(n).toLocaleString('en-US', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+      }
+
+      function formatInterestText(interestAmt, principalAmt) {
+        var iVal = Number(interestAmt) || 0;
+        var pVal = Number(principalAmt) || 0;
+        if (pVal <= 0) {
+          return formatPeso(iVal) + ' (0.0%)';
+        }
+        var pct = (iVal / pVal) * 100;
+        var sign = pct > 0 ? '+' : '';
+        return formatPeso(iVal) + ' (' + sign + pct.toFixed(1) + '%)';
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, function (c) {
+          switch (c) {
+            case '&': return '&amp;';
+            case '<': return '&lt;';
+            case '>': return '&gt;';
+            case '"': return '&quot;';
+            default: return '&#39;';
+          }
+        });
+      }
+
+      /* Storage Persistence */
+      function loadEntries() {
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            entries = [];
+            return;
+          }
+          var parsed = JSON.parse(raw);
+          entries = Array.isArray(parsed) ? parsed : [];
+        } catch (err) {
+          entries = [];
+          showBanner('Could not read saved entries from storage.', true);
+        }
+      }
+
+      function saveEntries() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+        } catch (err) {
+          showBanner('Could not save changes to local storage.', true);
+        }
+      }
+
+      function showBanner(msg, isError) {
+        var banner = document.getElementById('statusBanner');
+        var text = document.getElementById('statusBannerText');
+        text.textContent = msg;
+        banner.className = isError ? 'status-strip error' : 'status-strip';
+        banner.classList.remove('hidden');
+      }
+
+      function clearBanner() {
+        document.getElementById('statusBanner').classList.add('hidden');
+      }
+
+      /* Schedule Generation */
+      function buildFixedSchedule(startIso, frequency, count, amountPerInstallment, existingRows) {
+        var rows = [];
+        var startDt = parseIsoDate(startIso);
+        if (!startDt || count < 1 || amountPerInstallment <= 0) return rows;
+
+        for (var i = 0; i < count; i++) {
+          var dueIso = '';
+          if (i === 0) {
+            dueIso = toIsoFromDate(startDt);
+          } else if (frequency === 'weekly') {
+            var wk = new Date(startDt.getFullYear(), startDt.getMonth(), startDt.getDate() + (i * 7));
+            dueIso = toIsoFromDate(wk);
+          } else if (frequency === 'twice_a_month') {
+            var baseDay = startDt.getDate();
+            var startIsMid = baseDay <= 15;
+            var monthOffset = startIsMid ? Math.floor(i / 2) : Math.floor((i + 1) / 2);
+            var useEndOfMonth = startIsMid ? (i % 2 === 1) : (i % 2 === 0);
+            var targetMonthIndex = startDt.getMonth() + monthOffset;
+            var targetYear = startDt.getFullYear() + Math.floor(targetMonthIndex / 12);
+            var normMonth = ((targetMonthIndex % 12) + 12) % 12;
+            var endDay = new Date(targetYear, normMonth + 1, 0).getDate();
+            var dayNum = useEndOfMonth ? endDay : Math.min(15, endDay);
+            dueIso = toIsoFromDate(new Date(targetYear, normMonth, dayNum));
+          } else {
+            dueIso = addMonthsIso(toIsoFromDate(startDt), i);
+          }
+
+          var prev = Array.isArray(existingRows) && existingRows[i] ? existingRows[i] : null;
+          var wasPaid = prev ? Boolean(prev.paid) : false;
+          var prevPaidAmt = prev ? Math.min(amountPerInstallment, Number(prev.paidAmount) || 0) : 0;
+
+          rows.push({
+            id: prev && prev.id ? prev.id : ('row_' + i + '_' + Math.random().toString(36).slice(2, 7)),
+            date: dueIso,
+            amount: Number(amountPerInstallment),
+            paid: wasPaid,
+            paidAmount: wasPaid ? Number(amountPerInstallment) : prevPaidAmt
+          });
+        }
+        return rows;
+      }
+
+      /* Entry Metrics Computation */
+      function getRowPaidAmount(row) {
+        var amt = Number(row.amount) || 0;
+        if (row.paid) return amt;
+        return Math.min(amt, Math.max(0, Number(row.paidAmount) || 0));
+      }
+
+      function computeEntryStats(entry) {
+        var sched = Array.isArray(entry.schedule) ? entry.schedule : [];
+        var totalPayable = 0;
+        var paidSoFar = 0;
+        var nextUnpaidRow = null;
+
+        for (var i = 0; i < sched.length; i++) {
+          var r = sched[i];
+          var amt = Number(r.amount) || 0;
+          var paid = getRowPaidAmount(r);
+          var rem = Math.max(0, amt - paid);
+          totalPayable += amt;
+          paidSoFar += paid;
+          if (!nextUnpaidRow && !r.paid && rem > 0.004) {
+            nextUnpaidRow = r;
+          }
+        }
+
+        totalPayable = Number(totalPayable.toFixed(2));
+        paidSoFar = Number(paidSoFar.toFixed(2));
+        var remaining = Math.max(0, Number((totalPayable - paidSoFar).toFixed(2)));
+
+        var hasExplicitPrincipal = entry.principal !== null && entry.principal !== undefined && entry.principal !== '' && isFinite(Number(entry.principal)) && Number(entry.principal) > 0;
+        var principal = hasExplicitPrincipal
+          ? Number(entry.principal)
+          : (entry.mode === 'custom' ? totalPayable : (Number(entry.principal) || 0));
+
+        var interest = Number((totalPayable - principal).toFixed(2));
+
+        return {
+          principal: principal,
+          totalPayable: totalPayable,
+          paidSoFar: paidSoFar,
+          remaining: remaining,
+          interest: interest,
+          nextUnpaidRow: nextUnpaidRow
+        };
+      }
+
+      /* Automatic Nearest-Due Sorting */
+      function compareEntriesByNearestDue(a, b) {
+        var statsA = computeEntryStats(a);
+        var statsB = computeEntryStats(b);
+        var settledA = statsA.remaining <= 0.004 || !statsA.nextUnpaidRow;
+        var settledB = statsB.remaining <= 0.004 || !statsB.nextUnpaidRow;
+
+        if (!settledA && settledB) return -1;
+        if (settledA && !settledB) return 1;
+
+        if (!settledA && !settledB) {
+          var dateA = statsA.nextUnpaidRow.date || '9999-12-31';
+          var dateB = statsB.nextUnpaidRow.date || '9999-12-31';
+          if (dateA !== dateB) return dateA.localeCompare(dateB);
+          return (a.lender || '').localeCompare(b.lender || '');
+        }
+
+        var lastA = (a.schedule && a.schedule.length > 0) ? (a.schedule[a.schedule.length - 1].date || '') : '';
+        var lastB = (b.schedule && b.schedule.length > 0) ? (b.schedule[b.schedule.length - 1].date || '') : '';
+        if (lastA !== lastB) return lastB.localeCompare(lastA);
+        return (a.lender || '').localeCompare(b.lender || '');
+      }
+
+      /* Render Top Summary & Entry List */
+      function renderAll() {
+        var currentYM = getCurrentYearMonth();
+        var todayIso = getTodayISO();
+        var todayDt = parseIsoDate(todayIso);
+
+        document.getElementById('summaryMonthTitle').textContent = getCurrentMonthName();
+
+        var thisMonthDue = 0;
+        var totalRemaining = 0;
+        var totalPaid = 0;
+        var totalInterest = 0;
+        var totalPrincipal = 0;
+
+        for (var i = 0; i < entries.length; i++) {
+          var item = entries[i];
+          var st = computeEntryStats(item);
+          totalRemaining += st.remaining;
+          totalPaid += st.paidSoFar;
+          totalInterest += st.interest;
+          totalPrincipal += st.principal;
+
+          var sched = Array.isArray(item.schedule) ? item.schedule : [];
+          for (var j = 0; j < sched.length; j++) {
+            var row = sched[j];
+            if (row.date && row.date.slice(0, 7) === currentYM) {
+              var rowAmt = Number(row.amount) || 0;
+              var rowPaid = getRowPaidAmount(row);
+              thisMonthDue += Math.max(0, rowAmt - rowPaid);
+            }
+          }
+        }
+
+        document.getElementById('thisMonthDueVal').textContent = formatPeso(thisMonthDue);
+        document.getElementById('totalRemainingVal').textContent = formatPeso(totalRemaining);
+        document.getElementById('paidSoFarVal').textContent = formatPeso(totalPaid);
+
+        var noteEl = document.getElementById('summaryInterestNote');
+        if (entries.length > 0) {
+          noteEl.textContent = 'Interest: ' + formatInterestText(totalInterest, totalPrincipal);
+        } else {
+          noteEl.textContent = '';
+        }
+
+        var entriesSection = document.getElementById('entriesSection');
+        var emptyState = document.getElementById('emptyState');
+        var container = document.getElementById('entriesContainer');
+
+        if (entries.length === 0) {
+          entriesSection.classList.add('hidden');
+          emptyState.classList.remove('hidden');
+          container.innerHTML = '';
+          return;
+        }
+
+        emptyState.classList.add('hidden');
+        entriesSection.classList.remove('hidden');
+
+        var sorted = entries.slice().sort(compareEntriesByNearestDue);
+        document.getElementById('entriesCountLabel').textContent =
+          sorted.length + (sorted.length === 1 ? ' entry' : ' entries');
+
+        var html = '';
+        for (var k = 0; k < sorted.length; k++) {
+          var ent = sorted[k];
+          var stats = computeEntryStats(ent);
+          var schedList = Array.isArray(ent.schedule) ? ent.schedule : [];
+          var paidRowsCount = 0;
+          for (var rIdx = 0; rIdx < schedList.length; rIdx++) {
+            var sRow = schedList[rIdx];
+            var rAmt = Number(sRow.amount) || 0;
+            if (sRow.paid || (rAmt > 0 && getRowPaidAmount(sRow) >= rAmt - 0.004)) {
+              paidRowsCount++;
+            }
+          }
+
+          var isSettled = stats.remaining <= 0.004 || !stats.nextUnpaidRow;
+          var badgeClass = 'upcoming';
+          var badgeLabel = 'Upcoming';
+          var dueClass = '';
+          var dueText = '';
+
+          if (isSettled) {
+            badgeClass = 'settled';
+            badgeLabel = 'Settled';
+            dueText = 'All installments settled';
+          } else {
+            var dueIso = stats.nextUnpaidRow.date;
+            var dueDt = parseIsoDate(dueIso);
+            var diffDays = dueDt && todayDt ? Math.round((dueDt.getTime() - todayDt.getTime()) / 86400000) : 999;
+            var nextRowRem = Math.max(0, (Number(stats.nextUnpaidRow.amount) || 0) - getRowPaidAmount(stats.nextUnpaidRow));
+
+            if (diffDays < 0) {
+              badgeClass = 'overdue';
+              badgeLabel = 'Overdue';
+              dueClass = 'overdue';
+              dueText = 'Due ' + formatDisplayDate(dueIso) + ' (' + Math.abs(diffDays) + 'd late) · ' + formatPeso(nextRowRem);
+            } else if (diffDays <= 7) {
+              badgeClass = 'soon';
+              badgeLabel = diffDays === 0 ? 'Due Today' : 'Due Soon';
+              dueClass = 'soon';
+              dueText = 'Due ' + formatDisplayDate(dueIso) + (diffDays === 0 ? ' (Today)' : ' (' + diffDays + 'd)') + ' · ' + formatPeso(nextRowRem);
+            } else {
+              badgeClass = 'upcoming';
+              badgeLabel = 'Upcoming';
+              dueText = 'Next due ' + formatDisplayDate(dueIso) + ' · ' + formatPeso(nextRowRem);
+            }
+          }
+
+          var modeLabel = ent.mode === 'custom'
+            ? 'Custom / Mo'
+            : (ent.frequency === 'weekly' ? 'Weekly' : (ent.frequency === 'twice_a_month' ? 'Twice a Month' : 'Monthly'));
+
+          var intLabel = stats.interest > 0.004
+            ? ('+' + formatPeso(stats.interest) + ' int')
+            : (stats.interest < -0.004 ? (formatPeso(stats.interest) + ' disc') : '0% int');
+
+          html += (
+            '<div class="entry-row" role="button" tabindex="0" onclick="window.openDetailModal(\'' + escapeHtml(ent.id) + '\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();window.openDetailModal(\'' + escapeHtml(ent.id) + '\');}">' +
+              '<div class="entry-main">' +
+                '<div class="entry-top">' +
+                  '<span class="entry-name">' + escapeHtml(ent.lender) + '</span>' +
+                  '<span class="badge ' + badgeClass + '">' + badgeLabel + '</span>' +
+                '</div>' +
+                '<div class="entry-due tabular ' + dueClass + '">' + escapeHtml(dueText) + '</div>' +
+                '<div class="entry-meta tabular">' +
+                  '<span>' + escapeHtml(modeLabel) + '</span>' +
+                  '<span>·</span>' +
+                  '<span>Principal ' + formatPeso(stats.principal) + '</span>' +
+                  '<span>·</span>' +
+                  '<span>Total ' + formatPeso(stats.totalPayable) + '</span>' +
+                  '<span>·</span>' +
+                  '<span>' + escapeHtml(intLabel) + '</span>' +
+                  '<span>·</span>' +
+                  '<span>' + paidRowsCount + '/' + schedList.length + ' paid</span>' +
+                '</div>' +
+              '</div>' +
+              '<div class="entry-right">' +
+                '<div class="entry-amounts">' +
+                  '<span class="entry-remaining tabular">' + formatPeso(stats.remaining) + '</span>' +
+                  '<span class="entry-subamt tabular">Paid ' + formatPeso(stats.paidSoFar) + '</span>' +
+                '</div>' +
+                '<span class="entry-chevron" aria-hidden="true">›</span>' +
+              '</div>' +
+            '</div>'
+          );
+        }
+
+        container.innerHTML = html;
+      }
+
+      /* Reset all form controls to blank state */
+      function resetFormInputsBlank() {
+        document.getElementById('editingEntryId').value = '';
+        document.getElementById('lenderInput').value = '';
+        document.getElementById('borrowedInput').value = '';
+        document.getElementById('installmentAmountInput').value = '';
+        document.getElementById('frequencySelect').value = 'monthly';
+        document.getElementById('installmentCountInput').value = '';
+        document.getElementById('firstDueDateInput').value = '';
+        document.getElementById('notesInput').value = '';
+        document.getElementById('customRowsList').innerHTML = '';
+        document.getElementById('entryFormError').classList.add('hidden');
+        document.getElementById('entryFormError').textContent = '';
+      }
+
+      /* Add / Edit Modal Logic */
+      function openEntryModal(entryToEdit) {
+        resetFormInputsBlank();
+
+        if (entryToEdit) {
+          document.getElementById('entryModalTitle').textContent = 'Edit Entry';
+          document.getElementById('editingEntryId').value = entryToEdit.id;
+          document.getElementById('lenderInput').value = entryToEdit.lender || '';
+          document.getElementById('borrowedInput').value =
+            (entryToEdit.principal !== null && entryToEdit.principal !== undefined && entryToEdit.principal !== '')
+              ? entryToEdit.principal
+              : '';
+          document.getElementById('notesInput').value = entryToEdit.notes || '';
+
+          var mode = entryToEdit.mode === 'custom' ? 'custom' : 'fixed';
+          switchScheduleMode(mode, false);
+
+          if (mode === 'custom') {
+            var rows = Array.isArray(entryToEdit.schedule) ? entryToEdit.schedule : [];
+            if (rows.length === 0) {
+              addCustomRow(null);
+            } else {
+              for (var i = 0; i < rows.length; i++) {
+                addCustomRow({
+                  id: rows[i].id,
+                  date: rows[i].date,
+                  amount: rows[i].amount,
+                  paid: Boolean(rows[i].paid),
+                  paidAmount: Number(rows[i].paidAmount) || 0
+                });
+              }
+            }
+          } else {
+            var sList = Array.isArray(entryToEdit.schedule) ? entryToEdit.schedule : [];
+            document.getElementById('frequencySelect').value = entryToEdit.frequency || 'monthly';
+            document.getElementById('installmentAmountInput').value = sList.length > 0 ? sList[0].amount : '';
+            document.getElementById('installmentCountInput').value = sList.length > 0 ? sList.length : '';
+            document.getElementById('firstDueDateInput').value = sList.length > 0 ? sList[0].date : '';
+          }
+        } else {
+          document.getElementById('entryModalTitle').textContent = 'New Entry';
+          switchScheduleMode('fixed', false);
+        }
+
+        updateFormPreview();
+        document.getElementById('entryModal').classList.remove('hidden');
+        document.getElementById('lenderInput').focus();
+      }
+
+      function closeEntryModal() {
+        resetFormInputsBlank();
+        document.getElementById('entryModal').classList.add('hidden');
+      }
+
+      function switchScheduleMode(mode, seedRowIfNeeded) {
+        var isCustom = mode === 'custom';
+        document.getElementById('scheduleModeInput').value = isCustom ? 'custom' : 'fixed';
+        document.getElementById('modeFixedBtn').classList.toggle('active', !isCustom);
+        document.getElementById('modeCustomBtn').classList.toggle('active', isCustom);
+
+        document.getElementById('fixedModePanel').classList.toggle('hidden', isCustom);
+        document.getElementById('customModePanel').classList.toggle('hidden', !isCustom);
+
+        document.getElementById('borrowedOptionalTag').classList.toggle('hidden', !isCustom);
+        document.getElementById('borrowedLabel').textContent = isCustom
+          ? 'Amount Borrowed (₱)'
+          : 'Amount Borrowed (₱) *';
+
+        if (isCustom && seedRowIfNeeded !== false) {
+          var existingCustomRows = document.querySelectorAll('#customRowsList .custom-row-item');
+          if (existingCustomRows.length === 0) {
+            addCustomRow(null);
+          }
+        }
+
+        updateFormPreview();
+      }
+
+      function addCustomRow(preset) {
+        var list = document.getElementById('customRowsList');
+        var rowEls = list.querySelectorAll('.custom-row-item');
+
+        var defaultDate = '';
+        var defaultAmount = '';
+        var isPaid = false;
+        var paidAmt = 0;
+        var rowId = 'crow_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+
+        if (preset) {
+          if (preset.id) rowId = preset.id;
+          if (preset.date) defaultDate = preset.date;
+          if (preset.amount !== undefined && preset.amount !== null) defaultAmount = String(preset.amount);
+          isPaid = Boolean(preset.paid);
+          paidAmt = Number(preset.paidAmount) || 0;
+        } else if (rowEls.length > 0) {
+          var prevEl = rowEls[rowEls.length - 1];
+          var prevDateVal = prevEl.querySelector('.c-row-date').value;
+          if (prevDateVal) {
+            defaultDate = addMonthsIso(prevDateVal, 1);
+          }
+        }
+
+        var rowDiv = document.createElement('div');
+        rowDiv.className = 'custom-row-item';
+        rowDiv.setAttribute('data-row-id', rowId);
+        rowDiv.setAttribute('data-paid-amt', String(paidAmt));
+
+        rowDiv.innerHTML =
+          '<input type="date" class="input-control tabular c-row-date" value="' + escapeHtml(defaultDate) + '" aria-label="Due date" />' +
+          '<input type="number" min="0.01" step="any" class="input-control tabular c-row-amt" value="' + escapeHtml(defaultAmount) + '" placeholder="Amount (₱)" aria-label="Amount in pesos" />' +
+          '<label class="paid-check-label"><input type="checkbox" class="c-row-paid"' + (isPaid ? ' checked' : '') + ' /> Paid</label>' +
+          '<button type="button" class="icon-remove-btn" title="Remove row" aria-label="Remove row">✕</button>';
+
+        rowDiv.querySelector('.c-row-date').addEventListener('input', updateFormPreview);
+        rowDiv.querySelector('.c-row-amt').addEventListener('input', updateFormPreview);
+        rowDiv.querySelector('.c-row-paid').addEventListener('change', updateFormPreview);
+        rowDiv.querySelector('.icon-remove-btn').addEventListener('click', function () {
+          rowDiv.remove();
+          updateFormPreview();
+        });
+
+        list.appendChild(rowDiv);
+        updateFormPreview();
+      }
+
+      function collectFormSchedule(existingSchedule) {
+        var mode = document.getElementById('scheduleModeInput').value;
+        if (mode === 'custom') {
+          var rowEls = document.querySelectorAll('#customRowsList .custom-row-item');
+          var collected = [];
+          for (var i = 0; i < rowEls.length; i++) {
+            var el = rowEls[i];
+            var dateVal = el.querySelector('.c-row-date').value;
+            var amtVal = Number(el.querySelector('.c-row-amt').value);
+            var paidChecked = el.querySelector('.c-row-paid').checked;
+            var storedPartial = Number(el.getAttribute('data-paid-amt')) || 0;
+            var rid = el.getAttribute('data-row-id') || ('row_' + i);
+
+            if (dateVal && isFinite(amtVal) && amtVal > 0) {
+              collected.push({
+                id: rid,
+                date: dateVal,
+                amount: Number(amtVal.toFixed(2)),
+                paid: paidChecked,
+                paidAmount: paidChecked ? Number(amtVal.toFixed(2)) : Math.min(amtVal, storedPartial)
+              });
+            }
+          }
+          return collected;
+        }
+
+        var instAmt = Number(document.getElementById('installmentAmountInput').value);
+        var freq = document.getElementById('frequencySelect').value;
+        var count = parseInt(document.getElementById('installmentCountInput').value, 10);
+        var firstDate = document.getElementById('firstDueDateInput').value;
+
+        if (!isFinite(instAmt) || instAmt <= 0 || !isFinite(count) || count < 1 || !firstDate) {
+          return [];
+        }
+        return buildFixedSchedule(firstDate, freq, count, instAmt, existingSchedule);
+      }
+
+      function updateFormPreview() {
+        var mode = document.getElementById('scheduleModeInput').value;
+        var rawBorrowed = document.getElementById('borrowedInput').value;
+        var editId = document.getElementById('editingEntryId').value;
+        var existingEntry = editId ? entries.find(function (e) { return e.id === editId; }) : null;
+        var sched = collectFormSchedule(existingEntry ? existingEntry.schedule : null);
+
+        var totalPayable = 0;
+        var paidSoFar = 0;
+        for (var i = 0; i < sched.length; i++) {
+          totalPayable += Number(sched[i].amount) || 0;
+          paidSoFar += getRowPaidAmount(sched[i]);
+        }
+
+        var hasBorrowed = rawBorrowed !== '' && isFinite(Number(rawBorrowed)) && Number(rawBorrowed) > 0;
+        var principal = hasBorrowed ? Number(rawBorrowed) : (mode === 'custom' ? totalPayable : 0);
+        var interest = totalPayable - principal;
+        var remaining = Math.max(0, totalPayable - paidSoFar);
+
+        document.getElementById('previewTotalPayable').textContent = formatPeso(totalPayable);
+        document.getElementById('previewInterest').textContent = formatInterestText(interest, principal);
+        document.getElementById('previewRemaining').textContent = formatPeso(remaining);
+
+        var breakdownEl = document.getElementById('previewBreakdown');
+        if (sched.length === 0) {
+          breakdownEl.textContent = 'Per installment / row breakdown: Enter schedule details to preview.';
+        } else {
+          var avgAmt = totalPayable / sched.length;
+          var avgPrin = principal / sched.length;
+          var avgInt = interest / sched.length;
+          breakdownEl.textContent =
+            'Breakdown (' + sched.length + (sched.length === 1 ? ' row): ' : ' rows): ') +
+            'Avg ' + formatPeso(avgAmt) +
+            ' · Principal ' + formatPeso(avgPrin) +
+            ' + Interest ' + formatPeso(avgInt);
+        }
+      }
+
+      function handleEntryFormSubmit(event) {
+        event.preventDefault();
+        var errEl = document.getElementById('entryFormError');
+        errEl.classList.add('hidden');
+        errEl.textContent = '';
+
+        var lender = document.getElementById('lenderInput').value.trim();
+        var rawBorrowed = document.getElementById('borrowedInput').value;
+        var mode = document.getElementById('scheduleModeInput').value;
+        var frequency = document.getElementById('frequencySelect').value;
+        var notes = document.getElementById('notesInput').value.trim();
+        var editId = document.getElementById('editingEntryId').value;
+
+        if (!lender) {
+          errEl.textContent = 'Please enter a lender or biller name.';
+          errEl.classList.remove('hidden');
+          document.getElementById('lenderInput').focus();
+          return;
+        }
+
+        var borrowedNum = Number(rawBorrowed);
+        var hasBorrowedInput = rawBorrowed !== '' && isFinite(borrowedNum) && borrowedNum >= 0;
+
+        if (mode === 'fixed') {
+          if (!hasBorrowedInput || borrowedNum <= 0) {
+            errEl.textContent = 'Please enter a valid Amount Borrowed (₱) greater than 0.';
+            errEl.classList.remove('hidden');
+            document.getElementById('borrowedInput').focus();
+            return;
+          }
+          var instAmt = Number(document.getElementById('installmentAmountInput').value);
+          var count = parseInt(document.getElementById('installmentCountInput').value, 10);
+          var firstDate = document.getElementById('firstDueDateInput').value;
+
+          if (!isFinite(instAmt) || instAmt <= 0) {
+            errEl.textContent = 'Please enter a valid Payment per Installment (₱).';
+            errEl.classList.remove('hidden');
+            document.getElementById('installmentAmountInput').focus();
+            return;
+          }
+          if (!isFinite(count) || count < 1) {
+            errEl.textContent = 'Number of Installments must be at least 1.';
+            errEl.classList.remove('hidden');
+            document.getElementById('installmentCountInput').focus();
+            return;
+          }
+          if (!parseIsoDate(firstDate)) {
+            errEl.textContent = 'Please select a valid First Due Date.';
+            errEl.classList.remove('hidden');
+            document.getElementById('firstDueDateInput').focus();
+            return;
+          }
+        } else {
+          if (rawBorrowed !== '' && (!isFinite(borrowedNum) || borrowedNum < 0)) {
+            errEl.textContent = 'Amount Borrowed (₱) cannot be negative.';
+            errEl.classList.remove('hidden');
+            document.getElementById('borrowedInput').focus();
+            return;
+          }
+        }
+
+        var existingItem = editId ? entries.find(function (e) { return e.id === editId; }) : null;
+        var builtSchedule = collectFormSchedule(existingItem ? existingItem.schedule : null);
+
+        if (builtSchedule.length === 0) {
+          errEl.textContent = mode === 'custom'
+            ? 'Please enter at least one custom row with a valid date and amount greater than 0.'
+            : 'Unable to generate schedule from the entered values.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        builtSchedule.sort(function (a, b) {
+          return a.date.localeCompare(b.date);
+        });
+
+        var scheduleSum = 0;
+        for (var i = 0; i < builtSchedule.length; i++) {
+          scheduleSum += Number(builtSchedule[i].amount) || 0;
+        }
+        scheduleSum = Number(scheduleSum.toFixed(2));
+
+        var resolvedPrincipal = hasBorrowedInput
+          ? Number(borrowedNum.toFixed(2))
+          : (mode === 'custom' ? scheduleSum : 0);
+
+        if (existingItem) {
+          existingItem.lender = lender;
+          existingItem.principal = resolvedPrincipal;
+          existingItem.mode = mode;
+          existingItem.frequency = mode === 'custom' ? 'custom' : frequency;
+          existingItem.notes = notes;
+          existingItem.schedule = builtSchedule;
+          showBanner('Updated "' + lender + '".', false);
+        } else {
+          var newEntry = {
+            id: 'entry_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+            lender: lender,
+            principal: resolvedPrincipal,
+            mode: mode,
+            frequency: mode === 'custom' ? 'custom' : frequency,
+            notes: notes,
+            schedule: builtSchedule,
+            createdAt: Date.now()
+          };
+          entries.push(newEntry);
+          showBanner('Added "' + lender + '" to UtangBook v1.', false);
+        }
+
+        saveEntries();
+        closeEntryModal();
+        renderAll();
+
+        if (activeDetailId && existingItem && activeDetailId === existingItem.id) {
+          renderDetailModal(existingItem);
+        }
+      }
+
+      /* Detail Modal Logic */
+      function openDetailModal(entryId) {
+        var found = entries.find(function (e) { return e.id === entryId; });
+        if (!found) return;
+        activeDetailId = found.id;
+        document.getElementById('detailAddRowPanel').classList.add('hidden');
+        document.getElementById('deleteConfirmBox').classList.add('hidden');
+        document.getElementById('detailErrorBox').classList.add('hidden');
+        renderDetailModal(found);
+        document.getElementById('detailModal').classList.remove('hidden');
+      }
+
+      function closeDetailModal() {
+        activeDetailId = null;
+        document.getElementById('detailModal').classList.add('hidden');
+      }
+
+      function editCurrentDetailEntry() {
+        if (!activeDetailId) return;
+        var found = entries.find(function (e) { return e.id === activeDetailId; });
+        if (!found) return;
+        openEntryModal(found);
+      }
+
+      function renderDetailModal(entry) {
+        var stats = computeEntryStats(entry);
+        var modeText = entry.mode === 'custom'
+          ? 'Custom per Month'
+          : (entry.frequency === 'weekly' ? 'Fixed Plan · Weekly' : (entry.frequency === 'twice_a_month' ? 'Fixed Plan · Twice a Month' : 'Fixed Plan · Monthly'));
+
+        document.getElementById('detailModalTitle').textContent = entry.lender;
+        document.getElementById('detailModalSubtitle').textContent = modeText;
+
+        document.getElementById('detailPrincipal').textContent = formatPeso(stats.principal);
+        document.getElementById('detailTotalPayable').textContent = formatPeso(stats.totalPayable);
+        document.getElementById('detailInterest').textContent = formatInterestText(stats.interest, stats.principal);
+        document.getElementById('detailPaidSoFar').textContent = formatPeso(stats.paidSoFar);
+        document.getElementById('detailRemaining').textContent = formatPeso(stats.remaining);
+
+        var notesWrap = document.getElementById('detailNotesWrap');
+        if (entry.notes) {
+          document.getElementById('detailNotesText').textContent = entry.notes;
+          notesWrap.classList.remove('hidden');
+        } else {
+          notesWrap.classList.add('hidden');
+        }
+
+        var sched = Array.isArray(entry.schedule) ? entry.schedule : [];
+        var perRowPrincipal = sched.length > 0 ? stats.principal / sched.length : 0;
+        var perRowInterest = sched.length > 0 ? stats.interest / sched.length : 0;
+
+        var listHtml = '';
+        for (var i = 0; i < sched.length; i++) {
+          var row = sched[i];
+          var amt = Number(row.amount) || 0;
+          var paidVal = getRowPaidAmount(row);
+          var remRow = Math.max(0, Number((amt - paidVal).toFixed(2)));
+          var isRowPaid = Boolean(row.paid) || (amt > 0 && paidVal >= amt - 0.004);
+
+          listHtml += (
+            '<div class="schedule-row">' +
+              '<div class="schedule-row-info">' +
+                '<div class="schedule-row-date tabular">#' + (i + 1) + ' · ' + escapeHtml(formatDisplayDate(row.date)) + '</div>' +
+                '<div class="schedule-row-amt tabular">' + formatPeso(amt) +
+                  (remRow > 0.004 && paidVal > 0 ? ' <span style="font-size:11.5px;font-weight:500;color:var(--warn);">(Paid ' + formatPeso(paidVal) + ' · Due ' + formatPeso(remRow) + ')</span>' : '') +
+                '</div>' +
+                '<div class="schedule-row-sub tabular">Prin ' + formatPeso(perRowPrincipal) + ' · Int ' + formatPeso(perRowInterest) + '</div>' +
+              '</div>' +
+              '<div class="schedule-row-controls">' +
+                '<button type="button" class="btn-toggle-paid' + (isRowPaid ? ' is-paid' : '') + '" onclick="window.toggleDetailRowPaid(\'' + escapeHtml(entry.id) + '\', ' + i + ')">' +
+                  (isRowPaid ? 'Paid' : 'Mark Paid') +
+                '</button>' +
+                '<div class="partial-inline-box">' +
+                  '<input type="number" min="0.01" step="any" id="partialAmt_' + i + '" class="partial-mini-input tabular" placeholder="₱ partial" aria-label="Partial amount for installment ' + (i + 1) + '" />' +
+                  '<button type="button" class="btn-partial-apply" onclick="window.applyDetailPartial(\'' + escapeHtml(entry.id) + '\', ' + i + ')">Partial</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>'
+          );
+        }
+
+        document.getElementById('detailScheduleList').innerHTML = listHtml;
+      }
+
+      function toggleDetailRowPaid(entryId, rowIndex) {
+        var entry = entries.find(function (e) { return e.id === entryId; });
+        if (!entry || !Array.isArray(entry.schedule) || !entry.schedule[rowIndex]) return;
+        var row = entry.schedule[rowIndex];
+        var amt = Number(row.amount) || 0;
+        var currentlyPaid = Boolean(row.paid) || (amt > 0 && getRowPaidAmount(row) >= amt - 0.004);
+
+        if (currentlyPaid) {
+          row.paid = false;
+          row.paidAmount = 0;
+        } else {
+          row.paid = true;
+          row.paidAmount = amt;
+        }
+
+        saveEntries();
+        renderAll();
+        renderDetailModal(entry);
+      }
+
+      function applyDetailPartial(entryId, rowIndex) {
+        var entry = entries.find(function (e) { return e.id === entryId; });
+        var errBox = document.getElementById('detailErrorBox');
+        errBox.classList.add('hidden');
+        if (!entry || !Array.isArray(entry.schedule) || !entry.schedule[rowIndex]) return;
+
+        var inputEl = document.getElementById('partialAmt_' + rowIndex);
+        var addVal = Number(inputEl ? inputEl.value : 0);
+        if (!isFinite(addVal) || addVal <= 0) {
+          errBox.textContent = 'Enter a valid partial payment amount greater than 0.';
+          errBox.classList.remove('hidden');
+          if (inputEl) inputEl.focus();
+          return;
+        }
+
+        var row = entry.schedule[rowIndex];
+        var amt = Number(row.amount) || 0;
+        var currentPaid = getRowPaidAmount(row);
+        var nextPaid = Number((currentPaid + addVal).toFixed(2));
+
+        if (nextPaid >= amt - 0.004) {
+          row.paid = true;
+          row.paidAmount = amt;
+        } else {
+          row.paid = false;
+          row.paidAmount = nextPaid;
+        }
+
+        saveEntries();
+        renderAll();
+        renderDetailModal(entry);
+      }
+
+      function toggleDetailAddRow() {
+        var panel = document.getElementById('detailAddRowPanel');
+        var willShow = panel.classList.contains('hidden');
+        panel.classList.toggle('hidden', !willShow);
+        if (willShow && activeDetailId) {
+          var entry = entries.find(function (e) { return e.id === activeDetailId; });
+          var lastRow = entry && entry.schedule && entry.schedule.length > 0
+            ? entry.schedule[entry.schedule.length - 1]
+            : null;
+          document.getElementById('detailNewDate').value = lastRow && lastRow.date
+            ? addMonthsIso(lastRow.date, 1)
+            : '';
+          document.getElementById('detailNewAmount').value = '';
+        }
+      }
+
+      function saveDetailNewRow() {
+        if (!activeDetailId) return;
+        var entry = entries.find(function (e) { return e.id === activeDetailId; });
+        var errBox = document.getElementById('detailErrorBox');
+        errBox.classList.add('hidden');
+        if (!entry) return;
+
+        var dVal = document.getElementById('detailNewDate').value;
+        var aVal = Number(document.getElementById('detailNewAmount').value);
+
+        if (!parseIsoDate(dVal) || !isFinite(aVal) || aVal <= 0) {
+          errBox.textContent = 'Enter a valid date and amount greater than 0 to add a row.';
+          errBox.classList.remove('hidden');
+          return;
+        }
+
+        entry.schedule.push({
+          id: 'row_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          date: dVal,
+          amount: Number(aVal.toFixed(2)),
+          paid: false,
+          paidAmount: 0
+        });
+        entry.schedule.sort(function (a, b) {
+          return a.date.localeCompare(b.date);
+        });
+
+        document.getElementById('detailAddRowPanel').classList.add('hidden');
+        saveEntries();
+        renderAll();
+        renderDetailModal(entry);
+      }
+
+      function promptDeleteDetailEntry() {
+        document.getElementById('deleteConfirmBox').classList.remove('hidden');
+      }
+
+      function cancelDeleteDetailEntry() {
+        document.getElementById('deleteConfirmBox').classList.add('hidden');
+      }
+
+      function confirmDeleteDetailEntry() {
+        if (!activeDetailId) return;
+        var target = entries.find(function (e) { return e.id === activeDetailId; });
+        entries = entries.filter(function (e) { return e.id !== activeDetailId; });
+        saveEntries();
+        closeDetailModal();
+        renderAll();
+        if (target) {
+          showBanner('Deleted "' + target.lender + '".', false);
+        }
+      }
+
+      /* Expose handlers needed by inline event attributes */
+      window.openEntryModal = function () { openEntryModal(null); };
+      window.closeEntryModal = closeEntryModal;
+      window.switchScheduleMode = function (m) { switchScheduleMode(m, true); };
+      window.addCustomRow = function () { addCustomRow(null); };
+      window.openDetailModal = openDetailModal;
+      window.closeDetailModal = closeDetailModal;
+      window.editCurrentDetailEntry = editCurrentDetailEntry;
+      window.toggleDetailRowPaid = toggleDetailRowPaid;
+      window.applyDetailPartial = applyDetailPartial;
+      window.toggleDetailAddRow = toggleDetailAddRow;
+      window.saveDetailNewRow = saveDetailNewRow;
+      window.promptDeleteDetailEntry = promptDeleteDetailEntry;
+      window.cancelDeleteDetailEntry = cancelDeleteDetailEntry;
+      window.confirmDeleteDetailEntry = confirmDeleteDetailEntry;
+      window.clearBanner = clearBanner;
+
+      /* Wire Events & Boot */
+      function bindEvents() {
+        document.getElementById('entryForm').addEventListener('submit', handleEntryFormSubmit);
+
+        var liveInputs = [
+          'borrowedInput',
+          'installmentAmountInput',
+          'frequencySelect',
+          'installmentCountInput',
+          'firstDueDateInput'
+        ];
+        for (var i = 0; i < liveInputs.length; i++) {
+          var el = document.getElementById(liveInputs[i]);
+          el.addEventListener('input', updateFormPreview);
+          el.addEventListener('change', updateFormPreview);
+        }
+
+        document.getElementById('entryModal').addEventListener('click', function (e) {
+          if (e.target === this) closeEntryModal();
+        });
+
+        document.getElementById('detailModal').addEventListener('click', function (e) {
+          if (e.target === this) closeDetailModal();
+        });
+
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') {
+            if (!document.getElementById('entryModal').classList.contains('hidden')) {
+              closeEntryModal();
+            } else if (!document.getElementById('detailModal').classList.contains('hidden')) {
+              closeDetailModal();
+            }
+          }
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        initPwa();
+        bindEvents();
+        loadEntries();
+        renderAll();
+        window.setTimeout(function () {
+          var splash = document.getElementById('splashScreen');
+          if (splash) splash.classList.add('is-hidden');
+        }, 1200);
+      });
+    })();
+  </script>
+</body>
+</html>
